@@ -2,7 +2,7 @@
 </script>
 
 <template>
-    <h2 class="text-center text-2xl/9 font-bold tracking-tight text-gray-900">
+    <h1 class="text-3xl font-bold tracking-tight text-gray-900">
         <slot />
-    </h2>
+    </h1>
 </template>

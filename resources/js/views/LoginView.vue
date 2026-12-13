@@ -6,10 +6,10 @@ import LoginForm from '@/components/auth/LoginForm.vue'
 </script>
 
 <template>
-    <AuthCard>
-        <AuthTitle>Вход в аккаунт</AuthTitle>
+    <AuthCard heading="С возвращением!" sub="Войдите, чтобы оформлять заказы быстрее">
+        <AuthTitle>Вход</AuthTitle>
 
-        <div class="mt-7">
+        <div class="mt-6">
             <LoginForm />
             <AuthFooter text="Нет аккаунта?" linkText="Зарегистрироваться" linkTo="/register" />
         </div>

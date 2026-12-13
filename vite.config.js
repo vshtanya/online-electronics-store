@@ -15,6 +15,7 @@ export default defineConfig({
         tailwindcss(),
         vueDevTools(),
     ],
+    publicDir: 'public',
     resolve: {
         alias: {
             '@': path.resolve(__dirname, 'resources/js'),
@@ -22,6 +23,6 @@ export default defineConfig({
     },
     server: {
         https: false,
-        host: 'online-electronics-store.test',
+        host: '127.0.0.1',
     },
 });
