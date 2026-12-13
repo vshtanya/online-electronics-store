@@ -2,24 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Requests\FeedbackRequest;
 use App\Models\Feedback;
-use Illuminate\Http\Request;
 
 class FeedbackController
 {
-    public function store(Request $request)
+    public function store(FeedbackRequest $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email',
-            'message' => 'required|string|min:5',
-        ]);
-
-        $feedback = Feedback::create($validated);
+        $feedback = Feedback::create($request->validated());
 
         return response()->json([
             'message' => 'Спасибо за ваше сообщение! Мы свяжемся с вами.',
-            'data' => $feedback
+            'data' => $feedback,
         ], 201);
     }
 }

@@ -2,18 +2,20 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
     public function test_the_application_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
+        $this->withoutVite();
 
-        $response->assertStatus(200);
+        $this->get('/')->assertStatus(200);
+    }
+
+    public function test_static_blade_pages_are_available(): void
+    {
+        $this->get('/pages/about')->assertStatus(200);
+        $this->get('/pages/contacts')->assertStatus(200);
     }
 }

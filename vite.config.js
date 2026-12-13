@@ -1,9 +1,9 @@
+import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
 import tailwindcss from '@tailwindcss/vite';
-import path from 'path';
 
 export default defineConfig({
     plugins: [
@@ -17,11 +17,10 @@ export default defineConfig({
     ],
     resolve: {
         alias: {
-            '@': path.resolve(__dirname, 'resources/js'),
+            '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
         },
     },
     server: {
-        https: false,
-        host: 'online-electronics-store.test',
+        host: '127.0.0.1',
     },
 });
