@@ -15,12 +15,14 @@ export default defineConfig({
         tailwindcss(),
         vueDevTools(),
     ],
+    publicDir: 'public',
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
         },
     },
     server: {
+        https: false,
         host: '127.0.0.1',
     },
 });

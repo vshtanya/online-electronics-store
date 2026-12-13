@@ -6,10 +6,10 @@ import RegisterForm from '@/components/auth/RegisterForm.vue'
 </script>
 
 <template>
-    <AuthCard>
-        <AuthTitle>Регистрация аккаунта</AuthTitle>
+    <AuthCard heading="Создайте аккаунт" sub="Регистрация займёт меньше минуты">
+        <AuthTitle>Регистрация</AuthTitle>
 
-        <div class="mt-7">
+        <div class="mt-6">
             <RegisterForm />
             <AuthFooter text="Есть аккаунт?" linkText="Вход" linkTo="/login" />
         </div>

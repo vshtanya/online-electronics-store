@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { categories } from '@/data/categories'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -67,45 +68,16 @@ const router = createRouter({
       component: () => import('@/views/admin/CustomersView.vue'),
     },
     {
-      path: '/catalog/phones',
-      name: 'catalog-phones',
-      component: () => import('@/views/catalog/PhonesView.vue'),
+      path: '/catalog/:slug',
+      redirect: (to) => {
+        const c = categories.find((x) => x.slug === to.params.slug)
+        return { path: '/catalog', query: c ? { category: c.name } : {} }
+      },
     },
-    {
-      path: '/catalog/laptops',
-      name: 'catalog-laptops',
-      component: () => import('@/views/catalog/LaptopsView.vue'),
-    },
-    {
-      path: '/catalog/headphones',
-      name: 'catalog-headphones',
-      component: () => import('@/views/catalog/HeadphonesView.vue'),
-    },
-    {
-      path: '/catalog/pc',
-      name: 'catalog-pc',
-      component: () => import('@/views/catalog/PCView.vue'),
-    },
-    {
-      path: '/catalog/airfryers',
-      name: 'catalog-airfryers',
-      component: () => import('@/views/catalog/AirFryersView.vue'),
-    },
-    {
-      path: '/catalog/tablets',
-      name: 'catalog-tablets',
-      component: () => import('@/views/catalog/TabletsView.vue'),
-    },
-    {
-      path: '/catalog/tvs',
-      name: 'catalog-tvs',
-      component: () => import('@/views/catalog/TVsView.vue'),
-    },
-    {
-      path: '/catalog/watches',
-      name: 'catalog-watches',
-      component: () => import('@/views/catalog/WatchesView.vue'),
-    },
+    { path: '/product/:id', name: 'product', component: () => import('@/views/ProductView.vue') },
+    { path: '/checkout', name: 'checkout', component: () => import('@/views/CheckoutView.vue') },
+    { path: '/order/success', name: 'order-success', component: () => import('@/views/OrderSuccessView.vue') },
+    { path: '/profile/orders', name: 'profile-orders', component: () => import('@/views/ProfileOrdersView.vue') },
   ],
 })
 

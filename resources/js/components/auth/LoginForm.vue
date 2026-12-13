@@ -34,7 +34,7 @@ const login = () => {
 <template>
     <form @submit.prevent="login" class="space-y-5">
 
-        <AppInput v-model="phone" label="Телефон" type="text" name="phone" id="phone" autocomplete="tel" />
+        <AppInput v-model="phone" label="Телефон или логин" type="text" name="phone" id="phone" autocomplete="tel" />
 
         <div>
             <div class="flex items-center justify-between">
@@ -44,7 +44,7 @@ const login = () => {
             </div>
             <div class="mt-1">
                 <input v-model="password" type="password" id="password" name="password" autocomplete="current-password"
-                    class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-cyan-600" />
+                    class="block w-full rounded-xl bg-gray-50 px-4 py-3 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 focus:outline-2 focus:-outline-offset-2 focus:outline-cyan-600" />
             </div>
         </div>
 
@@ -62,7 +62,7 @@ const login = () => {
                 </label>
             </div>
 
-            <AppButton type="submit" class="w-auto!">
+            <AppButton type="submit" class="w-auto! px-10!">
                 Войти
             </AppButton>
         </div>

@@ -1,237 +1,75 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ref } from 'vue'
-import AppHeader from '@/components/layout/AppHeader.vue'
-import AppFooter from '@/components/layout/AppFooter.vue'
+import PageLayout from '@/components/layout/PageLayout.vue'
 import { useProductsStore } from '@/stores/productsStore'
 import { useOrdersStore } from '@/stores/ordersStore'
+import { fmt, parsePrice } from '@/utils/format'
 
 const productsStore = useProductsStore()
 const ordersStore = useOrdersStore()
 
-const stats = [
-    { name: 'Выручка за месяц', value: computed(() => ordersStore.monthlyRevenue.toLocaleString() + ' BYN'), change: '', changeType: 'positive' },
-    { name: 'Заказов', value: computed(() => ordersStore.totalOrders), change: '', changeType: 'positive' },
-    { name: 'Товаров в наличии', value: computed(() => productsStore.totalStock), change: '', changeType: 'positive' },
-    { name: 'Клиентов', value: computed(() => ordersStore.getUniqueCustomers), change: '', changeType: 'positive' },
-]
-
-const recentOrders = computed(() => ordersStore.recentOrders)
-const allOrders = computed(() => ordersStore.orders)
-
-const popularProducts = computed(() => {
-    return productsStore.products
-        .sort((a, b) => b.sold - a.sold)
-        .slice(0, 4)
-        .map(p => ({
-            name: p.name,
-            sold: p.sold,
-            revenue: (parseInt(p.price.replace(/\D/g, '')) * p.sold).toLocaleString() + ' BYN'
-        }))
+const stats = computed(() => [
+    { name: 'Выручка за месяц', value: fmt(ordersStore.monthlyRevenue) },
+    { name: 'Заказов', value: String(ordersStore.totalOrders) },
+    { name: 'Товаров в наличии', value: String(productsStore.totalStock) },
+    { name: 'Клиентов', value: String(ordersStore.getUniqueCustomers) },
+])
+const statusText: Record<string, string> = { processing: 'В обработке', shipped: 'В пути', delivered: 'Доставлен', cancelled: 'Отменён' }
+const statusRows = computed(() => {
+    const total = Math.max(1, ordersStore.totalOrders)
+    return Object.keys(statusText).map((k) => {
+        const n = ordersStore.orders.filter((o) => o.status === k).length
+        return { key: k, label: statusText[k], n, pct: Math.round((n / total) * 100) }
+    })
 })
-
-const getStatusText = (status: string): string => {
-    switch (status) {
-        case 'processing': return 'Обработка'
-        case 'shipped': return 'В пути'
-        case 'delivered': return 'Доставлен'
-        case 'cancelled': return 'Отменён'
-        default: return status
-    }
-}
-
-const allProducts = computed(() => productsStore.products)
-
-const showOrdersModal = ref(false)
-const showProductsModal = ref(false)
-
-const openOrdersModal = () => { showOrdersModal.value = true }
-const closeOrdersModal = () => { showOrdersModal.value = false }
-
-const openProductsModal = () => { showProductsModal.value = true }
-const closeProductsModal = () => { showProductsModal.value = false }
+const popular = computed(() =>
+    [...productsStore.products].sort((a, b) => b.sold - a.sold).slice(0, 4).map((p) => ({ id: p.id, name: p.name, sold: p.sold, revenue: fmt(parsePrice(p.price) * p.sold) })),
+)
 </script>
 
 <template>
-    <div class="min-h-screen flex flex-col bg-gray-50">
-        <AppHeader />
+    <PageLayout>
+        <div class="mx-auto max-w-7xl bg-white px-6 py-8">
+            <h1 class="text-3xl font-bold text-gray-900">Сводка</h1>
 
-        <main class="flex-1">
-            <div class="mx-auto max-w-7xl px-6 py-8">
-
-                <div class="mb-8">
-                    <h1 class="text-2xl font-bold text-gray-900">Общие показатели магазина</h1>
-                </div>
-
-                <div class="grid grid-cols-4 gap-6 mb-8">
-                    <div v-for="stat in stats" :key="stat.name"
-                        class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-                        <p class="text-sm font-medium text-gray-500">{{ stat.name }}</p>
-                        <p class="mt-2 text-3xl font-semibold text-gray-900">{{ stat.value.value }}</p>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-6">
-
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
-                        <div class="px-6 py-4 border-b border-gray-200">
-                            <h2 class="font-semibold text-gray-900">Последние заказы</h2>
-                        </div>
-                        <div class="p-6">
-                            <table class="w-full">
-                                <thead>
-                                    <tr class="text-left text-sm font-medium text-gray-500 border-b border-gray-200">
-                                        <th class="pb-3">ID</th>
-                                        <th class="pb-3">Клиент</th>
-                                        <th class="pb-3">Сумма</th>
-                                        <th class="pb-3">Статус</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="order in recentOrders" :key="order.id"
-                                        class="border-b border-gray-100 last:border-0">
-                                        <td class="py-3 text-sm font-medium text-gray-900">{{ order.id }}</td>
-                                        <td class="py-3 text-sm text-gray-600">{{ order.customer.firstName }} {{
-                                            order.customer.lastName }}</td>
-                                        <td class="py-3 text-sm text-gray-900">{{ order.total.toLocaleString() }} BYN
-                                        </td>
-                                        <td class="py-3">
-                                            <span :class="['px-2.5 py-1 text-xs rounded-full', order.statusClass]">
-                                                {{ order.status === 'processing' ? 'Обработка' : order.status ===
-                                                    'shipped' ? 'В пути' : order.status === 'delivered' ? 'Доставлен' :
-                                                    'Отменён' }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    <tr v-if="recentOrders.length === 0">
-                                        <td colspan="4" class="py-6 text-center text-gray-500">Нет заказов</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <button @click="openOrdersModal"
-                                class="inline-block mt-4 text-cyan-600 hover:text-cyan-800 text-sm font-medium cursor-pointer">
-                                Все заказы
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="bg-white rounded-xl shadow-sm border border-gray-200">
-                        <div class="px-6 py-4 border-b border-gray-200">
-                            <h2 class="font-semibold text-gray-900">Популярные товары</h2>
-                        </div>
-                        <div class="p-6">
-                            <table class="w-full">
-                                <thead>
-                                    <tr class="text-left text-sm font-medium text-gray-500 border-b border-gray-200">
-                                        <th class="pb-3">Товар</th>
-                                        <th class="pb-3">Продано</th>
-                                        <th class="pb-3">Выручка</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr v-for="product in popularProducts" :key="product.name"
-                                        class="border-b border-gray-100 last:border-0">
-                                        <td class="py-3 text-sm font-medium text-gray-900">{{ product.name }}</td>
-                                        <td class="py-3 text-sm text-gray-600">{{ product.sold }} шт.</td>
-                                        <td class="py-3 text-sm text-gray-900">{{ product.revenue }}</td>
-                                    </tr>
-                                    <tr v-if="popularProducts.length === 0">
-                                        <td colspan="3" class="py-6 text-center text-gray-500">Нет товаров</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <button @click="openProductsModal"
-                                class="inline-block mt-4 text-cyan-600 hover:text-cyan-800 text-sm font-medium cursor-pointer">
-                                Все товары
-                            </button>
-                        </div>
-                    </div>
-
+            <div class="mt-6 grid grid-cols-4 gap-6">
+                <div v-for="s in stats" :key="s.name" class="rounded-2xl border border-gray-200 bg-gray-50 p-6">
+                    <p class="text-sm text-gray-500">{{ s.name }}</p>
+                    <p class="mt-3 text-3xl font-bold text-gray-900">{{ s.value }}</p>
                 </div>
             </div>
-        </main>
 
-        <AppFooter />
-
-        <div v-if="showOrdersModal" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
-            @click.self="closeOrdersModal">
-            <div class="bg-white rounded-lg max-w-3xl w-full max-h-[80vh] overflow-y-auto">
-                <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                    <h3 class="text-lg font-bold text-gray-900">Все заказы</h3>
-                    <button @click="closeOrdersModal" class="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer">
-                        <svg class="size-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
-                <div class="p-6">
-                    <table class="w-full">
-                        <thead>
-                            <tr class="text-left text-sm font-medium text-gray-500 border-b border-gray-200">
-                                <th class="pb-3">ID</th>
-                                <th class="pb-3">Клиент</th>
-                                <th class="pb-3">Дата</th>
-                                <th class="pb-3">Сумма</th>
-                                <th class="pb-3">Статус</th>
-                            </tr>
-                        </thead>
+            <div class="mt-6 grid grid-cols-[1fr_380px] gap-6">
+                <section class="rounded-2xl border border-gray-200 p-6">
+                    <div class="flex items-center justify-between"><h2 class="text-lg font-bold">Последние заказы</h2><router-link to="/admin/orders" class="text-sm text-cyan-600">Все заказы →</router-link></div>
+                    <table class="mt-4 w-full text-sm">
+                        <thead><tr class="border-b border-gray-200 text-left text-gray-500"><th class="pb-3">№</th><th class="pb-3">Клиент</th><th class="pb-3">Статус</th><th class="pb-3 text-right">Сумма</th></tr></thead>
                         <tbody>
-                            <tr v-for="order in allOrders" :key="order.id"
-                                class="border-b border-gray-100 last:border-0">
-                                <td class="py-3 text-sm font-medium text-gray-900">{{ order.id }}</td>
-                                <td class="py-3 text-sm text-gray-600">{{ order.customer.firstName }} {{
-                                    order.customer.lastName }}</td>
-                                <td class="py-3 text-sm text-gray-600">{{ order.date }}</td>
-                                <td class="py-3 text-sm text-gray-900">{{ order.total.toLocaleString() }} BYN</td>
-                                <td class="py-3">
-                                    <span :class="['px-2.5 py-1 text-xs rounded-full', order.statusClass]">
-                                        {{ getStatusText(order.status) }}
-                                    </span>
-                                </td>
+                            <tr v-for="o in ordersStore.recentOrders" :key="o.id" class="border-b border-gray-100 last:border-0">
+                                <td class="py-3 font-semibold">{{ o.id }}</td>
+                                <td class="py-3 text-gray-700">{{ o.customer.firstName }} {{ o.customer.lastName }}</td>
+                                <td class="py-3"><span class="rounded-full px-3 py-1 text-xs font-semibold" :class="o.statusClass">{{ statusText[o.status] }}</span></td>
+                                <td class="py-3 text-right font-semibold">{{ fmt(o.total) }}</td>
                             </tr>
                         </tbody>
                     </table>
-                </div>
-            </div>
-        </div>
+                    <p v-if="!ordersStore.recentOrders.length" class="py-8 text-center text-gray-500">Заказов пока нет</p>
+                </section>
 
-        <div v-if="showProductsModal" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
-            @click.self="closeProductsModal">
-            <div class="bg-white rounded-lg max-w-4xl w-full max-h-[80vh] overflow-y-auto">
-                <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                    <h3 class="text-lg font-bold text-gray-900">Все товары</h3>
-                    <button @click="closeProductsModal" class="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer">
-                        <svg class="size-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
-                <div class="p-6">
-                    <table class="w-full">
-                        <thead>
-                            <tr class="text-left text-sm font-medium text-gray-500 border-b border-gray-200">
-                                <th class="pb-3">Товар</th>
-                                <th class="pb-3">Категория</th>
-                                <th class="pb-3">Цена</th>
-                                <th class="pb-3">Продано</th>
-                                <th class="pb-3">Остаток</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="product in allProducts" :key="product.id"
-                                class="border-b border-gray-100 last:border-0">
-                                <td class="py-3 text-sm font-medium text-gray-900">{{ product.name }}</td>
-                                <td class="py-3 text-sm text-gray-600">{{ product.category }}</td>
-                                <td class="py-3 text-sm text-gray-900">{{ product.price }}</td>
-                                <td class="py-3 text-sm text-gray-600">{{ product.sold }} шт.</td>
-                                <td class="py-3 text-sm text-gray-600">{{ product.stock }} шт.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="space-y-6">
+                    <section class="rounded-2xl border border-gray-200 p-6">
+                        <h2 class="text-lg font-bold">Статусы заказов</h2>
+                        <div v-for="r in statusRows" :key="r.key" class="mt-4">
+                            <div class="flex justify-between text-sm"><span>{{ r.label }}</span><span class="font-semibold">{{ r.n }}</span></div>
+                            <div class="mt-1 h-1.5 rounded-full bg-gray-200"><div class="h-1.5 rounded-full bg-cyan-600" :style="{ width: r.pct + '%' }"></div></div>
+                        </div>
+                    </section>
+                    <section class="rounded-2xl border border-gray-200 p-6">
+                        <div class="flex items-center justify-between"><h2 class="text-lg font-bold">Популярные товары</h2><router-link to="/admin/products" class="text-sm text-cyan-600">Все →</router-link></div>
+                        <div v-for="p in popular" :key="p.id" class="mt-3 flex justify-between text-sm"><span>{{ p.name }}<span class="block text-xs text-gray-500">продано {{ p.sold }}</span></span><span class="font-semibold">{{ p.revenue }}</span></div>
+                    </section>
                 </div>
             </div>
         </div>
-    </div>
+    </PageLayout>
 </template>
