@@ -10,18 +10,32 @@ use Illuminate\Http\Request;
 class ProductController
 {
     public function index(Request $request)
-    {
-        $query = Product::query();
+{
+    $query = Product::with('category');
 
-        if ($request->has('category')) {
-            $slug = $request->input('category');
-            $query->whereHas('category', function ($q) use ($slug) {
-                $q->where('slug', $slug);
-            });
-        }
-
-        return response()->json($query->paginate(12));
+    if ($request->has('category')) {
+        $slug = $request->input('category');
+        $query->whereHas('category', function ($q) use ($slug) {
+            $q->where('slug', $slug);
+        });
     }
+
+    $perPage = min((int) $request->input('per_page', 12), 100);
+    $products = $query->orderBy('id')->paginate($perPage);
+
+    $products->getCollection()->transform(fn ($p) => [
+        'id' => $p->id,
+        'name' => $p->name,
+        'category' => $p->category->name,
+        'specs' => $p->specs,
+        'price' => $p->price,
+        'stock' => $p->stock,
+        'sold' => $p->sold,
+        'image' => $p->image,
+    ]);
+
+    return response()->json($products);
+}
 
     public function categories()
     {

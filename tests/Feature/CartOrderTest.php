@@ -29,7 +29,7 @@ class CartOrderTest extends TestCase
         ]);
     }
 
-    private function orderData(): array
+    private function contactData(): array
     {
         return [
             'first_name' => 'Иван',
@@ -37,6 +37,15 @@ class CartOrderTest extends TestCase
             'phone' => '+375291234567',
             'email' => 'ivan@test.com',
             'address' => 'Минск, ул. Примерная, 1',
+        ];
+    }
+
+    private function orderData(string $productName = 'Phone', int $quantity = 2): array
+    {
+        return $this->contactData() + [
+            'items' => [
+                ['name' => $productName, 'price' => 1000, 'quantity' => $quantity],
+            ],
         ];
     }
 
@@ -56,36 +65,62 @@ class CartOrderTest extends TestCase
         $this->assertDatabaseHas('carts', ['product_id' => $product->id, 'quantity' => 2]);
     }
 
-    public function test_order_is_created_from_cart(): void
+    public function test_order_is_created_with_items(): void
     {
         Http::fake();
-        $user = User::factory()->create();
-        Sanctum::actingAs($user);
         $product = $this->makeProduct();
 
-        $this->postJson('/api/cart', ['product_id' => $product->id, 'quantity' => 2])->assertSuccessful();
         $this->postJson('/api/orders', $this->orderData())->assertStatus(201);
 
         $this->assertDatabaseHas('orders', [
-            'user_id' => $user->id,
             'total_price' => 2000,
             'phone' => '+375291234567',
             'address' => 'Минск, ул. Примерная, 1',
         ]);
-        $this->assertDatabaseCount('carts', 0);
+        $this->assertDatabaseHas('order_items', [
+            'product_id' => $product->id,
+            'quantity' => 2,
+        ]);
     }
 
     public function test_order_requires_contact_data(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-
         $this->postJson('/api/orders', [])->assertStatus(422);
     }
 
-    public function test_order_with_empty_cart_fails(): void
+    public function test_order_requires_items(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $this->postJson('/api/orders', $this->contactData())
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('items');
+    }
 
-        $this->postJson('/api/orders', $this->orderData())->assertStatus(400);
+    public function test_order_with_unknown_product_fails(): void
+    {
+        Http::fake();
+        $this->makeProduct();
+
+        $this->postJson('/api/orders', $this->orderData('Несуществующий товар'))
+            ->assertStatus(422);
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_order_is_sent_to_telegram(): void
+    {
+        Http::fake();
+        config([
+            'services.telegram.token' => 'test-token',
+            'services.telegram.chat_id' => '-100123',
+        ]);
+        $this->makeProduct();
+
+        $this->postJson('/api/orders', $this->orderData())->assertStatus(201);
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), 'api.telegram.org/bottest-token/sendMessage')
+                && $request['chat_id'] === '-100123'
+                && str_contains($request['text'], 'Иван');
+        });
     }
 }

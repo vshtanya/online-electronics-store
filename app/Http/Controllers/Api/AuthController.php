@@ -6,22 +6,25 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use App\Rules\RealEmail;
 
 class AuthController
 {
     public function register(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:6',
-        ]);
+    'name' => 'required|string|max:255',
+    'last_name' => 'nullable|string|max:255',
+    'email' => ['required', new RealEmail, 'max:255', 'unique:users'],
+    'password' => 'required|string|min:6',
+]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-        ]);
+$user = User::create([
+    'name' => $validated['name'],
+    'last_name' => $validated['last_name'] ?? null,
+    'email' => $validated['email'],
+    'password' => $validated['password'],
+]);
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
