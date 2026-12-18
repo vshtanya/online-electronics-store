@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import PageLayout from '@/components/layout/PageLayout.vue'
 import { useOrdersStore, type Order } from '@/stores/ordersStore'
 import { fmt } from '@/utils/format'
 
 const orders = useOrdersStore()
+onMounted(() => orders.fetchOrders())
 const statuses: { key: Order['status'] | 'all'; label: string }[] = [
     { key: 'all', label: 'Все' },
     { key: 'processing', label: 'В обработке' },

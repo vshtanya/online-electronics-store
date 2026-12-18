@@ -46,7 +46,7 @@ const getIcon = (type: string) => {
         <div v-for="notification in store.notifications" :key="notification.id"
             class="px-5 py-4 rounded-lg shadow-lg relative border animate-slide-down"
             :class="getTypeClasses(notification.type).container">
-            <div class="flex items-center gap-x-3">
+            <div class="flex items-center gap-x-3 pr-7">
                 <svg class="size-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                     :class="getTypeClasses(notification.type).icon">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

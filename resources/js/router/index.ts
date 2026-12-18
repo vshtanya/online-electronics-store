@@ -80,5 +80,12 @@ const router = createRouter({
     { path: '/profile/orders', name: 'profile-orders', component: () => import('@/views/ProfileOrdersView.vue') },
   ],
 })
+  router.beforeEach((to) => {
+  const token = localStorage.getItem('token')
+  const role = localStorage.getItem('userRole')
+
+  if (to.path.startsWith('/admin') && (!token || role !== 'admin')) return '/login'
+  if (to.path.startsWith('/profile') && !token) return '/login'
+})
 
 export default router

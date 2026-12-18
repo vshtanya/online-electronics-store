@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import PageLayout from '@/components/layout/PageLayout.vue'
 import { useProductsStore } from '@/stores/productsStore'
 import { useOrdersStore } from '@/stores/ordersStore'
@@ -7,6 +7,8 @@ import { fmt, parsePrice } from '@/utils/format'
 
 const productsStore = useProductsStore()
 const ordersStore = useOrdersStore()
+
+onMounted(() => ordersStore.fetchOrders())
 
 const stats = computed(() => [
     { name: 'Выручка за месяц', value: fmt(ordersStore.monthlyRevenue) },

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { UserCircleIcon } from '@heroicons/vue/24/outline'
 import { useOrdersStore } from '@/stores/ordersStore'
 
 const ordersStore = useOrdersStore()
+
+onMounted(() => ordersStore.fetchCustomers())
 
 const showDetailsModal = ref(false)
 const selectedCustomer = ref<any>(null)

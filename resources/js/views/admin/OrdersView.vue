@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { FolderIcon, PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useOrdersStore } from '@/stores/ordersStore'
+import { useNotificationStore } from '@/stores/notificationStore'
 
 const ordersStore = useOrdersStore()
+const notify = useNotificationStore()
+
+onMounted(() => ordersStore.fetchOrders())
 
 const showDetailsModal = ref(false)
 const showStatusModal = ref(false)
@@ -30,12 +34,16 @@ const openDeleteModal = (order: any) => {
 }
 const closeDeleteModal = () => { showDeleteModal.value = false }
 
-const confirmDelete = () => {
-    ordersStore.deleteOrder(selectedOrder.value.id)
+const confirmDelete = async () => {
+    try {
+        await ordersStore.deleteOrder(selectedOrder.value.id)
+    } catch (e) {
+        notify.error('Не удалось удалить заказ', e instanceof Error ? e.message : '')
+    }
     closeDeleteModal()
 }
 
-const updateStatus = (status: string) => {
+const updateStatus = async (status: string) => {
     if (selectedOrder.value) {
         const statusMap: Record<string, 'processing' | 'shipped' | 'delivered' | 'cancelled'> = {
             'Обработка': 'processing',
@@ -45,7 +53,11 @@ const updateStatus = (status: string) => {
         }
         const newStatus = statusMap[status]
         if (newStatus) {
-            ordersStore.updateOrderStatus(selectedOrder.value.id, newStatus)
+            try {
+                await ordersStore.updateOrderStatus(selectedOrder.value.id, newStatus)
+            } catch (e) {
+                notify.error('Не удалось изменить статус', e instanceof Error ? e.message : '')
+            }
         }
     }
     closeStatusModal()

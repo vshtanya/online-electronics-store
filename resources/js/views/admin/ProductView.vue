@@ -1,11 +1,41 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useProductsStore } from '@/stores/productsStore'
+import { useNotificationStore } from '@/stores/notificationStore'
+import { api } from '@/utils/api'
 
 const productsStore = useProductsStore()
+const notify = useNotificationStore()
+
+const uploading = ref(false)
+const uploadImage = async (event: Event, target: { image: string }) => {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+
+    const data = new FormData()
+    data.append('image', file)
+
+    uploading.value = true
+    try {
+        const res = await api('/admin/upload', { method: 'POST', body: data })
+        target.image = res.url
+    } catch (e) {
+        notify.error('Не удалось загрузить картинку', e instanceof Error ? e.message : '')
+    } finally {
+        uploading.value = false
+        input.value = ''
+    }
+}
+
+const search = ref('')
+const filteredProducts = computed(() => {
+    const q = search.value.trim().toLowerCase()
+    return q ? productsStore.products.filter((p) => p.name.toLowerCase().includes(q)) : productsStore.products
+})
 
 const showAddModal = ref(false)
 const showEditModal = ref(false)
@@ -39,27 +69,45 @@ const openDeleteModal = (product: any) => {
 }
 const closeDeleteModal = () => { showDeleteModal.value = false }
 
-const confirmDelete = () => {
-    productsStore.deleteProduct(selectedProduct.value.id)
+const confirmDelete = async () => {
+    try {
+        await productsStore.deleteProduct(selectedProduct.value.id)
+        notify.success('Товар удалён', selectedProduct.value.name)
+    } catch (e) {
+        notify.error('Не удалось удалить товар', e instanceof Error ? e.message : '')
+    }
     closeDeleteModal()
 }
 
-const addProduct = () => {
-    productsStore.addProduct({
-        name: newProduct.value.name,
-        category: newProduct.value.category,
-        specs: newProduct.value.specs,
-        price: newProduct.value.price,
-        stock: newProduct.value.stock,
-        sold: 0,
-        image: newProduct.value.image
-    })
-    closeAddModal()
+const addProduct = async () => {
+    if (!newProduct.value.name || !newProduct.value.category || !newProduct.value.price) {
+        notify.error('Заполните форму', 'Укажите название, категорию и цену.')
+        return
+    }
+    try {
+        await productsStore.addProduct({
+            name: newProduct.value.name,
+            category: newProduct.value.category,
+            specs: newProduct.value.specs,
+            price: newProduct.value.price,
+            stock: newProduct.value.stock,
+            image: newProduct.value.image
+        })
+        notify.success('Товар добавлен', newProduct.value.name)
+        closeAddModal()
+    } catch (e) {
+        notify.error('Не удалось добавить товар', e instanceof Error ? e.message : '')
+    }
 }
 
-const updateProduct = () => {
-    productsStore.updateProduct(selectedProduct.value.id, selectedProduct.value)
-    closeEditModal()
+const updateProduct = async () => {
+    try {
+        await productsStore.updateProduct(selectedProduct.value.id, selectedProduct.value)
+        notify.success('Товар сохранён', selectedProduct.value.name)
+        closeEditModal()
+    } catch (e) {
+        notify.error('Не удалось сохранить товар', e instanceof Error ? e.message : '')
+    }
 }
 </script>
 
@@ -78,6 +126,12 @@ const updateProduct = () => {
                     </button>
                 </div>
 
+                <div class="mb-4 flex items-center gap-4">
+                    <input v-model="search" type="text" placeholder="Поиск по названию..."
+                        class="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
+                    <span class="text-sm text-gray-500">Найдено: {{ filteredProducts.length }} из {{ productsStore.products.length }}</span>
+                </div>
+
                 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b border-gray-200">
@@ -92,7 +146,7 @@ const updateProduct = () => {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
-                            <tr v-for="product in productsStore.products" :key="product.id" class="hover:bg-gray-50">
+                            <tr v-for="product in filteredProducts" :key="product.id" class="hover:bg-gray-50">
                                 <td class="px-6 py-4">
                                     <img :src="product.image" :alt="product.name"
                                         class="size-12 rounded object-cover" />
@@ -114,6 +168,9 @@ const updateProduct = () => {
                                         </button>
                                     </div>
                                 </td>
+                            </tr>
+                        <tr v-if="filteredProducts.length === 0">
+                                <td colspan="7" class="py-12 text-center text-gray-500">Ничего не найдено</td>
                             </tr>
                         </tbody>
                     </table>
@@ -139,16 +196,27 @@ const updateProduct = () => {
                 <div class="p-6 space-y-4">
                     <input v-model="newProduct.name" type="text" placeholder="Название"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
-                    <input v-model="newProduct.category" type="text" placeholder="Категория"
-                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
+                    <select v-model="newProduct.category"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none">
+                        <option value="" disabled>Выберите категорию</option>
+                        <option v-for="c in productsStore.categories" :key="c.id" :value="c.name">{{ c.name }}</option>
+                    </select>
                     <input v-model="newProduct.specs" type="text" placeholder="Характеристики"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
-                    <input v-model="newProduct.price" type="text" placeholder="Цена"
+                    <input v-model="newProduct.price" type="text" placeholder="Цена, например 399 BYN"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
                     <input v-model.number="newProduct.stock" type="number" placeholder="Остаток"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
                     <input v-model="newProduct.image" type="text" placeholder="Ссылка на картинку"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
+                    <div class="flex items-center gap-3">
+                        <img :src="newProduct.image" alt="" class="size-14 rounded-lg border border-gray-200 bg-white object-contain" />
+                        <label class="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            {{ uploading ? 'Загрузка...' : 'Загрузить файл' }}
+                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" :disabled="uploading"
+                                @change="uploadImage($event, newProduct)" />
+                        </label>
+                    </div>
                     <button @click="addProduct"
                         class="w-full py-2.5 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors cursor-pointer">Добавить</button>
                 </div>
@@ -170,18 +238,27 @@ const updateProduct = () => {
                 <div class="p-6 space-y-4">
                     <input v-model="selectedProduct.name" type="text" placeholder="Название"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
-                    <input v-model="selectedProduct.category" type="text" placeholder="Категория"
-                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
+                    <select v-model="selectedProduct.category"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none">
+                        <option value="" disabled>Выберите категорию</option>
+                        <option v-for="c in productsStore.categories" :key="c.id" :value="c.name">{{ c.name }}</option>
+                    </select>
                     <input v-model="selectedProduct.specs" type="text" placeholder="Характеристики"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
-                    <input v-model="selectedProduct.price" type="text" placeholder="Цена"
-                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
-                    <input v-model.number="selectedProduct.sold" type="number" placeholder="Продано"
+                    <input v-model="selectedProduct.price" type="text" placeholder="Цена, например 399 BYN"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
                     <input v-model.number="selectedProduct.stock" type="number" placeholder="Остаток"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
                     <input v-model="selectedProduct.image" type="text" placeholder="Ссылка на картинку"
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500 focus:outline-none" />
+                    <div class="flex items-center gap-3">
+                        <img :src="selectedProduct.image" alt="" class="size-14 rounded-lg border border-gray-200 bg-white object-contain" />
+                        <label class="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            {{ uploading ? 'Загрузка...' : 'Загрузить файл' }}
+                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" :disabled="uploading"
+                                @change="uploadImage($event, selectedProduct)" />
+                        </label>
+                    </div>
                     <button @click="updateProduct"
                         class="w-full py-2.5 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors cursor-pointer">Сохранить</button>
                 </div>

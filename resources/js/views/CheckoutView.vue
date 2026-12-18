@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import PageLayout from '@/components/layout/PageLayout.vue'
 import { useCartStore } from '@/stores/cartStore'
 import { useOrdersStore } from '@/stores/ordersStore'
 import { useNotificationStore } from '@/stores/notificationStore'
 import { fmt } from '@/utils/format'
+import { api, getToken } from '@/utils/api'
+import { isValidEmail, isValidPhone, normalizePhone, PHONE_HINT, EMAIL_HINT } from '@/utils/validators'
 
 const router = useRouter()
 const cart = useCartStore()
@@ -17,28 +19,64 @@ const delivery = ref<'courier' | 'pickup'>('courier')
 const payment = ref<'online' | 'cash'>('online')
 
 const fields = [
-    { key: 'firstName', label: 'Имя' },
-    { key: 'lastName', label: 'Фамилия' },
-    { key: 'phone', label: 'Телефон' },
-    { key: 'email', label: 'E-mail' },
+    { key: 'firstName', label: 'Имя', placeholder: '' },
+    { key: 'lastName', label: 'Фамилия', placeholder: '' },
+    { key: 'phone', label: 'Телефон', placeholder: '+375291234567' },
+    { key: 'email', label: 'E-mail', placeholder: 'name@example.com' },
 ] as const
-const isValid = computed(() => form.value.firstName && form.value.phone && form.value.email && (delivery.value === 'pickup' || form.value.address))
 
-onMounted(() => { if (!cart.items.length) router.replace('/cart') })
+onMounted(async () => {
+    if (!cart.items.length) {
+        router.replace('/cart')
+        return
+    }
+    if (!getToken()) return
 
-const submit = () => {
-    if (!isValid.value) {
-        notify.error('Заполните форму', 'Укажите имя, телефон, e-mail и адрес доставки.')
+    try {
+        const user = await api('/user')
+        let firstName: string = user.name ?? ''
+        let lastName: string = user.last_name ?? ''
+        if (!lastName && firstName.includes(' ')) {
+            const [first, ...rest] = firstName.split(' ')
+            firstName = first
+            lastName = rest.join(' ')
+        }
+        form.value.firstName = form.value.firstName || firstName
+        form.value.lastName = form.value.lastName || lastName
+        form.value.email = form.value.email || user.email || ''
+        form.value.phone = form.value.phone || user.phone || ''
+        form.value.address = form.value.address || user.address || ''
+    } catch {
+    }
+})
+
+const validate = (): string | null => {
+    if (!form.value.firstName.trim()) return 'Укажите имя.'
+    if (!form.value.lastName.trim()) return 'Укажите фамилию.'
+    if (!isValidPhone(form.value.phone)) return PHONE_HINT
+    if (!isValidEmail(form.value.email)) return EMAIL_HINT
+    if (delivery.value === 'courier' && !form.value.address.trim()) return 'Укажите адрес доставки.'
+    return null
+}
+
+const submit = async () => {
+    const problem = validate()
+    if (problem) {
+        notify.error('Проверьте данные', problem)
         return
     }
     const address = delivery.value === 'pickup' ? 'Самовывоз: ул. Казинца 6А' : form.value.address
-    const order = orders.addOrder({
-        customer: { ...form.value, address },
-        items: cart.items.map((i) => ({ ...i })),
-        total: cart.subtotal,
-    })
-    cart.clearCart()
-    router.push({ path: '/order/success', query: { id: order.id } })
+    try {
+        const order = await orders.addOrder({
+            customer: { ...form.value, phone: normalizePhone(form.value.phone), email: form.value.email.trim(), address },
+            items: cart.items.map((i) => ({ ...i })),
+            total: cart.subtotal,
+        })
+        cart.clearCart()
+        router.push({ path: '/order/success', query: { id: order.id } })
+    } catch (e) {
+        notify.error('Не удалось оформить заказ', e instanceof Error ? e.message : 'Попробуйте ещё раз позже.')
+    }
 }
 </script>
 
@@ -54,7 +92,7 @@ const submit = () => {
                         <h2 class="text-lg font-bold">Контактные данные</h2>
                         <div class="mt-4 grid grid-cols-2 gap-4">
                             <label v-for="f in fields" :key="f.key" class="text-sm text-gray-600">{{ f.label }}
-                                <input v-model="form[f.key]" type="text" class="mt-1 w-full rounded-xl border border-gray-300 bg-gray-50 px-4 py-3 text-gray-900" />
+                                <input v-model="form[f.key]" type="text" :placeholder="f.placeholder" class="mt-1 w-full rounded-xl border border-gray-300 bg-gray-50 px-4 py-3 text-gray-900" />
                             </label>
                         </div>
                     </section>

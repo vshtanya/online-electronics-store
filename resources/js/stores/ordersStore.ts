@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import { api, getToken } from '@/utils/api'
 import { useProductsStore } from '@/stores/productsStore'
 
 export interface OrderItem {
@@ -28,8 +29,19 @@ export interface Order {
   statusClass: string
 }
 
+export interface Customer {
+  id: number
+  name: string
+  email: string
+  phone: string
+  orders: number
+  totalSpent: number
+  registered: string
+}
+
 export const useOrdersStore = defineStore('orders', () => {
   const orders = ref<Order[]>([])
+  const customers = ref<Customer[]>([])
 
   const totalOrders = computed(() => orders.value.length)
 
@@ -71,39 +83,82 @@ export const useOrdersStore = defineStore('orders', () => {
     }
   }
 
-  const addOrder = (orderData: Omit<Order, 'id' | 'date' | 'time' | 'status' | 'statusClass'>) => {
+  const dbId = (id: string) => Number(id.replace('#', ''))
+
+  const mapOrder = (raw: Omit<Order, 'statusClass'>): Order => ({
+    ...raw,
+    statusClass: getStatusClass(raw.status),
+  })
+
+  const fetchOrders = async () => {
+    if (!getToken()) {
+      orders.value = []
+      return
+    }
+    try {
+      const isAdmin = localStorage.getItem('userRole') === 'admin'
+      const res = await api(isAdmin ? '/admin/orders' : '/orders')
+      orders.value = res.data.map(mapOrder)
+    } catch (e) {
+      console.error('Не удалось загрузить заказы', e)
+    }
+  }
+
+  const fetchCustomers = async () => {
+    try {
+      customers.value = await api('/admin/customers')
+    } catch (e) {
+      console.error('Не удалось загрузить клиентов', e)
+    }
+  }
+
+  const addOrder = async (orderData: Omit<Order, 'id' | 'date' | 'time' | 'status' | 'statusClass'>) => {
     const now = new Date()
+
+    const data = await api('/orders', {
+      method: 'POST',
+      body: {
+        first_name: orderData.customer.firstName,
+        last_name: orderData.customer.lastName,
+        email: orderData.customer.email,
+        phone: orderData.customer.phone,
+        address: orderData.customer.address,
+        items: orderData.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+        })),
+      },
+    })
+
     const newOrder: Order = {
       ...orderData,
-      id: `#${Date.now().toString().slice(-6)}`,
+      id: `#${data.order.id}`,
       date: now.toLocaleDateString('ru-RU'),
       time: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
       status: 'processing',
-      statusClass: 'bg-blue-100 text-blue-700',
+      statusClass: getStatusClass('processing'),
     }
+
     orders.value.unshift(newOrder)
     return newOrder
   }
 
-  const updateOrderStatus = (orderId: string, status: Order['status']) => {
+  const updateOrderStatus = async (orderId: string, status: Order['status']) => {
+    await api(`/admin/orders/${dbId(orderId)}`, { method: 'PATCH', body: { status } })
+
     const order = orders.value.find((o) => o.id === orderId)
     if (order) {
-      if (status === 'delivered' && order.status !== 'delivered') {
-        const productsStore = useProductsStore()
-        order.items.forEach((item) => {
-          const product = productsStore.products.find((p) => p.id === item.id)
-          if (product) {
-            product.stock -= item.quantity
-            product.sold += item.quantity
-          }
-        })
-      }
       order.status = status
       order.statusClass = getStatusClass(status)
     }
+
+    await useProductsStore().fetchProducts()
   }
 
-  const deleteOrder = (orderId: string) => {
+  const deleteOrder = async (orderId: string) => {
+    await api(`/admin/orders/${dbId(orderId)}`, { method: 'DELETE' })
     orders.value = orders.value.filter((o) => o.id !== orderId)
   }
 
@@ -112,46 +167,7 @@ export const useOrdersStore = defineStore('orders', () => {
     return emails.size
   })
 
-  const getCustomers = computed(() => {
-    const customersMap = new Map<
-      string,
-      {
-        id: number
-        name: string
-        email: string
-        phone: string
-        orders: number
-        totalSpent: number
-        registered: string
-      }
-    >()
-
-    const sortedOrders = [...orders.value].sort((a, b) => {
-      const dateA = a.date.split('.').reverse().join('')
-      const dateB = b.date.split('.').reverse().join('')
-      return dateA.localeCompare(dateB)
-    })
-
-    sortedOrders.forEach((order) => {
-      const email = order.customer.email
-      if (!customersMap.has(email)) {
-        customersMap.set(email, {
-          id: customersMap.size + 1,
-          name: `${order.customer.firstName} ${order.customer.lastName}`,
-          email: email,
-          phone: order.customer.phone,
-          orders: 0,
-          totalSpent: 0,
-          registered: order.date,
-        })
-      }
-      const customer = customersMap.get(email)!
-      customer.orders += 1
-      customer.totalSpent += order.total
-    })
-
-    return Array.from(customersMap.values())
-  })
+  const getCustomers = computed(() => customers.value)
 
   return {
     orders,
@@ -159,6 +175,8 @@ export const useOrdersStore = defineStore('orders', () => {
     totalRevenue,
     monthlyRevenue,
     recentOrders,
+    fetchOrders,
+    fetchCustomers,
     addOrder,
     updateOrderStatus,
     deleteOrder,

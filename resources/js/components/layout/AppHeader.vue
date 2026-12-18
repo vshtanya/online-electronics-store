@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { MagnifyingGlassIcon, ShoppingBagIcon, UserIcon, Bars3Icon } from '@heroicons/vue/24/outline'
+import { logout } from '@/utils/api'
+import { MagnifyingGlassIcon, ShoppingBagIcon, UserIcon, Bars3Icon, SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
 import { useCartStore } from '@/stores/cartStore'
 import { categories } from '@/data/categories'
+import { useTheme } from '@/composables/useTheme'
 
 const cartStore = useCartStore()
 const route = useRoute()
 const router = useRouter()
+const { isDark, toggle } = useTheme()
 
 const userRole = ref<'user' | 'admin'>((localStorage.getItem('userRole') as 'user' | 'admin') || 'user')
 const userName = ref(localStorage.getItem('userName') || 'Глеб Пашкевич')
@@ -19,11 +22,13 @@ const userInitials = computed(() =>
     userName.value.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2),
 )
 
-const userNavigation = [
+const userNavigation: { name: string; href: string; external?: boolean }[] = [
     { name: 'Главная', href: '/' },
     { name: 'Каталог', href: '/catalog' },
     { name: 'О нас', href: '/about' },
+    { name: 'Галерея', href: '/pages/gallery', external: true },
 ]
+
 const adminNavigation = [
     { name: 'Информационный раздел', href: '/admin/dashboard' },
     { name: 'Товары', href: '/admin/products' },
@@ -40,9 +45,8 @@ const goCategory = (name: string) => {
 }
 const submitSearch = () => router.push({ path: '/catalog', query: search.value.trim() ? { q: search.value.trim() } : {} })
 
-const handleLogout = () => {
-    localStorage.removeItem('userRole')
-    localStorage.removeItem('userName')
+const handleLogout = async () => {
+    await logout()
     isProfileOpen.value = false
     router.push('/login')
 }
@@ -73,6 +77,10 @@ const handleLogout = () => {
                 <div v-else class="flex-1"></div>
 
                 <div class="flex items-center gap-5">
+                    <button type="button" class="flex cursor-pointer flex-col items-center text-xs text-gray-600 hover:text-gray-900" @click="toggle">
+    <component :is="isDark ? SunIcon : MoonIcon" class="size-6 text-gray-900" />
+    {{ isDark ? 'Светлая' : 'Тёмная' }}
+</button>
                     <router-link v-if="userRole === 'user'" to="/cart" class="relative flex flex-col items-center text-xs text-gray-600 hover:text-gray-900">
                         <ShoppingBagIcon class="size-6 text-gray-900" />
                         Корзина
@@ -93,8 +101,11 @@ const handleLogout = () => {
                 </div>
             </div>
             <nav class="flex gap-2 pb-3">
-                <router-link v-for="item in currentNavigation" :key="item.name" :to="item.href" class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100" :class="{ 'bg-cyan-50 text-cyan-700': isActive(item.href) }">{{ item.name }}</router-link>
-            </nav>
+    <template v-for="item in currentNavigation" :key="item.name">
+        <a v-if="item.external" :href="item.href" class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100">{{ item.name }}</a>
+        <router-link v-else :to="item.href" class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100" :class="{ 'bg-cyan-50 text-cyan-700': isActive(item.href) }">{{ item.name }}</router-link>
+    </template>
+</nav>
         </div>
     </header>
 </template>

@@ -3,30 +3,37 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import { api, ApiError, saveSession } from '@/utils/api'
 
 const router = useRouter()
 
-const phone = ref('')
+const email = ref('')
 const password = ref('')
 const remember = ref(false)
 const error = ref('')
+const loading = ref(false)
 
-const ADMIN_PHONE = 'admin'
-const ADMIN_PASSWORD = 'admin'
-
-const login = () => {
+const login = async () => {
     error.value = ''
 
-    if (phone.value === ADMIN_PHONE && password.value === ADMIN_PASSWORD) {
-        localStorage.setItem('userRole', 'admin')
-        localStorage.setItem('userName', 'Администратор')
-        router.push('/admin/dashboard')
-    } else if (phone.value && password.value) {
-        localStorage.setItem('userRole', 'user')
-        localStorage.setItem('userName', 'Глеб Пашкевич')
-        router.push('/')
-    } else {
-        error.value = 'Введите логин и пароль'
+    if (!email.value || !password.value) {
+        error.value = 'Введите почту и пароль'
+        return
+    }
+    if (loading.value) return
+
+    loading.value = true
+    try {
+        const data = await api('/login', {
+            method: 'POST',
+            body: { email: email.value, password: password.value },
+        })
+        saveSession(data.token, data.user)
+        router.push(data.user.role === 'admin' ? '/admin/dashboard' : '/')
+    } catch (e) {
+        error.value = e instanceof ApiError ? e.message : 'Не удалось подключиться к серверу'
+    } finally {
+        loading.value = false
     }
 }
 </script>
@@ -34,7 +41,7 @@ const login = () => {
 <template>
     <form @submit.prevent="login" class="space-y-5">
 
-        <AppInput v-model="phone" label="Телефон или логин" type="text" name="phone" id="phone" autocomplete="tel" />
+        <AppInput v-model="email" label="Почта" type="email" name="email" id="email" autocomplete="email" />
 
         <div>
             <div class="flex items-center justify-between">
