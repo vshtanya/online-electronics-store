@@ -1,58 +1,252 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ENavar — интернет-магазин электроники
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Учебный проект по дисциплине «Серверная разработка».
+Магазин смартфонов, умных часов, наушников, ноутбуков, планшетов, компьютеров, телевизоров и аэрогрилей с личным кабинетом, корзиной, оформлением заказа, уведомлениями о заказах в Telegram, формой обратной связи, админ-панелью и серверным разделом на Blade.
 
-## About Laravel
+## Команда
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Участник |
+|---|
+| Пашкевич Глеб Леонидович |
+| Цыбульский Егор Алексеевич |
+| Симонович Иван Александрович |
+| Шалайко Матвей Александрович (ИИ) |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Репозиторий: https://github.com/vshtanya/online-electronics-store
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Стек
 
-## Learning Laravel
+| Часть | Технологии |
+|---|---|
+| Бэкенд | PHP 8.3+, Laravel 13, Laravel Sanctum (токены API), Eloquent ORM |
+| Фронтенд (магазин) | Vue 3, TypeScript, Pinia, Vue Router, Tailwind CSS 4, Vite |
+| Серверные страницы | Blade: расширяющиеся шаблоны, компоненты, стэки |
+| База данных | SQLite (по умолчанию, тесты), PostgreSQL (разработка) |
+| Уведомления | Telegram Bot API (заказы приходят в канал) |
+| Тесты | PHPUnit (Feature-тесты Laravel) |
+| Документация API | Коллекция Postman (`.postman/ENavar.postman_collection.json`) и раздел «API» ниже |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Архитектура
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Проект состоит из двух частей, которые работают на одном сервере Laravel.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+1. **Магазин — одностраничное приложение (SPA) на Vue.** Общается с сервером через REST API (`/api/...`): каталог, вход и регистрация, корзина, заказы, профиль, админ-панель.
+2. **Серверный раздел на Blade.** Страницы, которые целиком собирает сервер: «О нас», «Контакты», «Обратная связь», «Галерея».
 
-## Agentic Development
+Серверные страницы и магазин используют общую тему оформления: выбор светлой или тёмной темы хранится в `localStorage` и действует на обеих частях.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Страницы
+
+| Адрес | Что это | Как реализовано |
+|---|---|---|
+| `/`, `/catalog`, `/cart`, `/checkout`, `/profile` и др. | Магазин | Vue SPA |
+| `/login`, `/register` | Вход и регистрация | Vue + API (`/api/login`, `/api/register`) |
+| `/profile`, `/profile/orders` | Личный кабинет: имя, фамилия, телефон, адрес, мои заказы | Vue + API (`/api/user`, `/api/orders`), нужен вход |
+| `/admin/dashboard`, `/admin/products`, `/admin/orders`, `/admin/customers` | Админ-панель | Vue + API, только для роли `admin` (защита в роутере и `admin`-middleware на сервере) |
+| `/pages/about`, `/pages/contacts` | Статические страницы | Blade, `@extends('layouts.app')` |
+| `/pages/feedback` | Форма обратной связи | Blade, серверная валидация (`FeedbackRequest`), запись в БД |
+| `/pages/gallery` | Галерея товаров | Blade, `paginate(12)`, фильтр по категории, компонент `<x-product-card>` |
+
+## Установка
+
+Требуется: PHP 8.3+, Composer, Node.js 20+ и npm.
 
 ```bash
-composer require laravel/boost --dev
+git clone https://github.com/vshtanya/online-electronics-store.git
+cd online-electronics-store
 
-php artisan boost:install
+composer install
+npm install
+
+cp .env.example .env          # в Windows PowerShell: copy .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### База данных
 
-## Contributing
+**Вариант 1. SQLite (проще всего).** В `.env` уже указано `DB_CONNECTION=sqlite`. Создайте пустой файл базы:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+touch database/database.sqlite      # PowerShell: New-Item database/database.sqlite
+```
 
-## Code of Conduct
+**Вариант 2. PostgreSQL.** Создайте базу `online_electronics_store` и пропишите в `.env`:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=online_electronics_store
+DB_USERNAME=postgres
+DB_PASSWORD=ваш_пароль (у разработчика postgres)
+```
 
-## Security Vulnerabilities
+### Миграции и тестовые данные
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan migrate --seed
+```
 
-## License
+Команда создаст таблицы, 8 категорий, 64 товара и учётную запись администратора:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Роль | E-mail | Пароль |
+|---|---|---|
+| Администратор | `gleb@gmail.com` | `gleb123` |
+
+Для обычного пользователя зарегистрируйтесь на странице `/register`. Сделать любого пользователя администратором можно командой:
+
+```bash
+php artisan tinker --execute="App\Models\User::where('email','почта')->update(['role'=>'admin']);"
+```
+
+### Часовой пояс
+
+В `.env.example` уже указано `APP_TIMEZONE=Europe/Minsk`: по этому времени сохраняются и показываются даты заказов.
+
+### Уведомления в Telegram (необязательно)
+
+Чтобы заказы приходили в Telegram-канал, создайте бота через @BotFather, добавьте его администратором канала и впишите в `.env`:
+
+```
+TELEGRAM_BOT_TOKEN=токен_бота
+TELEGRAM_CHAT_ID=-100xxxxxxxxxx
+```
+
+Если значения пустые, заказ оформляется без уведомления. Токен нельзя хранить в коде и коммитить в репозиторий.
+
+## Запуск (тестовый сервер)
+
+Откройте два терминала в папке проекта.
+
+```bash
+# терминал 1: сервер Laravel
+php artisan serve
+
+# терминал 2: сборка фронтенда с горячей перезагрузкой
+npm run dev
+```
+
+Сайт доступен по адресу http://127.0.0.1:8000.
+
+Вместо `php artisan serve` можно использовать Laravel Herd: сайт откроется по адресу `http://online-electronics-store.test`.
+
+## Публичный сервер
+
+Адрес развёрнутого проекта: _указать после публикации_.
+
+Порядок развёртывания на сервере с Apache или Nginx:
+
+1. Установить PHP 8.3+ с расширениями `pdo`, `mbstring`, `openssl`, `ctype`, `json`, Composer, Node.js, СУБД.
+2. Склонировать репозиторий, выполнить `composer install --no-dev --optimize-autoloader` и `npm ci && npm run build`.
+3. Создать `.env` на основе `.env.example`, задать `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, параметры БД и Telegram, выполнить `php artisan key:generate`.
+4. Выполнить `php artisan migrate --force --seed`.
+5. Указать корнем сайта папку `public/`. Для Apache используется файл `public/.htaccess` (нужен модуль `mod_rewrite`), для Nginx все запросы направляются на `public/index.php`.
+6. Выдать веб-серверу права на запись в `storage/` и `bootstrap/cache/`.
+7. Выполнить `php artisan config:cache && php artisan route:cache`.
+
+## Тестирование
+
+```bash
+php artisan test
+```
+
+Тесты используют отдельную базу SQLite в памяти и не затрагивают рабочие данные. Сейчас в проекте 56 тестов:
+
+| Файл | Что проверяет |
+|---|---|
+| `AuthTest` | регистрация, вход, ошибки валидации, неверный пароль |
+| `AdminTest` | создание, изменение и удаление товара: администратор может, обычный пользователь нет |
+| `AdminOrdersTest` | заказы и клиенты в админке (список, смена статуса, удаление, списание остатков), доступ по ролям, пользователь видит только свои заказы |
+| `ContactValidationTest` | формат телефона `+375XXXXXXXXX` и e-mail с доменной зоной в заказе, регистрации и обратной связи |
+| `ProfileTest` | сохранение профиля (фамилия, телефон, адрес), нормализация телефона, уникальность e-mail |
+| `UploadTest` | загрузка картинки товара: только администратор, только изображения |
+| `CartOrderTest` | корзина (нужна авторизация), оформление заказа, валидация, заказ с несуществующим товаром, уведомление в Telegram |
+| `FeedbackTest` | форма обратной связи на Blade и через API, валидация, телефон |
+| `GalleryPageTest` | галерея, пагинация по 12 товаров, фильтр по категории |
+| `ProductApiTest` | список товаров через API |
+| `ExampleTest` | доступность главной и статических Blade-страниц |
+
+## API
+
+Базовый адрес: `/api`. Формат: JSON. Для защищённых маршрутов нужен заголовок `Authorization: Bearer <токен>` (токен выдаётся при входе и регистрации).
+
+| Метод | Адрес | Доступ | Описание |
+|---|---|---|---|
+| POST | `/register` | все | Регистрация (имя, фамилия, e-mail, пароль), возвращает пользователя и токен |
+| POST | `/login` | все | Вход по e-mail и паролю |
+| POST | `/logout` | вход | Выход, токен удаляется |
+| GET | `/user` | вход | Текущий пользователь (имя, фамилия, e-mail, телефон, адрес) |
+| PUT | `/user` | вход | Сохранить личные данные профиля |
+| GET | `/products` | все | Список товаров, `?page=`, `?per_page=`, `?category=<slug>` |
+| GET | `/categories` | все | Список категорий |
+| POST | `/feedbacks` | все | Сообщение обратной связи (имя, e-mail, телефон, текст, дополнительно) |
+| POST | `/orders` | все | Оформление заказа, уведомление в Telegram |
+| GET | `/orders` | вход | Заказы текущего пользователя |
+| GET, POST | `/cart` | вход | Корзина пользователя |
+| DELETE | `/cart/{id}` | вход | Удалить позицию из корзины |
+| POST | `/admin/products` | admin | Создать товар |
+| PUT | `/admin/products/{id}` | admin | Изменить товар |
+| DELETE | `/admin/products/{id}` | admin | Удалить товар |
+| POST | `/admin/upload` | admin | Загрузить картинку товара (jpg, png, webp до 2 МБ), возвращает адрес файла |
+| GET | `/admin/orders` | admin | Список заказов для админ-панели |
+| PATCH | `/admin/orders/{id}` | admin | Изменить статус заказа |
+| DELETE | `/admin/orders/{id}` | admin | Удалить заказ |
+| GET | `/admin/customers` | admin | Клиенты: покупатели, оформившие заказы |
+
+Коды ответов: `200` и `201` успех, `401` не авторизован, `403` нет прав, `404` не найдено, `413` файл слишком большой, `422` ошибка валидации (в теле `errors` по полям).
+
+### Правила проверки данных
+
+- **Телефон:** `+375` и 9 цифр (код оператора из 2 цифр и номер из 7 цифр), например `+375291234567`. Пробелы, дефисы и скобки допускаются и убираются автоматически.
+- **E-mail:** обязательна доменная зона, `name@example.com` подходит, `name@example` нет.
+- Проверка выполняется и на сервере (классы `App\Rules\BelarusPhone` и `App\Rules\RealEmail`, `FormRequest`, `validate()`), и на фронтенде (`resources/js/utils/validators.ts`).
+
+Готовая коллекция для Postman (23 запроса в 7 папках) лежит в `.postman/ENavar.postman_collection.json`. Импортируйте её в Postman и выполните запрос «Вход (администратор)» или «Вход (пользователь)»: токен сохранится в переменную коллекции автоматически.
+
+## Админ-панель
+
+Доступна пользователю с ролью `admin` по адресу `/admin/dashboard`. Разделы:
+
+- **Информационный раздел**: сводка по магазину.
+- **Товары**: поиск по названию, добавление, редактирование и удаление через модальные окна, загрузка картинки с компьютера, данные сохраняются в БД через API.
+- **Заказы**: просмотр заказов, смена статуса, удаление.
+- **Клиенты**: покупатели, оформившие заказы (число заказов, потраченная сумма).
+
+Операции с товарами защищены проверкой роли на сервере: обычный пользователь получает `403`.
+
+## Модели и миграции
+
+| Модель | Таблица | Назначение |
+|---|---|---|
+| `User` | `users` | Пользователи: имя, фамилия, e-mail, телефон, адрес, поле `role` (`user` / `admin`) |
+| `Category` | `categories` | Категории товаров (`name`, `slug`) |
+| `Product` | `products` | Товары (категория, название, описание, цена, остаток, продано, изображение) |
+| `Cart` | `carts` | Корзина пользователя |
+| `Order` | `orders` | Заказы, контактные данные покупателя, статус, сумма |
+| `OrderItem` | `order_items` | Позиции заказа |
+| `Feedback` | `feedbacks` | Сообщения обратной связи |
+
+Связи: категория имеет много товаров, заказ имеет много позиций, позиция принадлежит товару, заказ может принадлежать пользователю (оформленный без входа остаётся гостевым). Миграции лежат в `database/migrations`, начальные данные в `database/seeders`.
+
+## Темы оформления
+
+Светлая и тёмная темы переключаются кнопкой в шапке. Для Blade-страниц цвета заданы CSS-переменными (`public/css/style.css`), для Vue-части в режиме `dark` переопределяется шкала серых цветов Tailwind (`resources/css/app.css`). Выбор хранится в `localStorage`.
+
+## Структура проекта
+
+```
+app/Http/Controllers/        контроллеры (API и серверные страницы)
+app/Http/Requests/           классы валидации форм (FormRequest)
+app/Rules/                   свои правила проверки (телефон, e-mail)
+app/Models/                  модели Eloquent
+app/Http/Middleware/         проверка роли администратора
+database/migrations/         миграции
+database/seeders/            начальные данные
+resources/views/layouts/     базовый шаблон Blade
+resources/views/components/  компоненты Blade (product-card, alert)
+resources/views/pages/       страницы Blade
+resources/js/                Vue-приложение (views, components, stores, router)
+routes/web.php               серверные маршруты и страницы Blade
+routes/api.php               маршруты REST API
+tests/Feature/               тесты
+```
