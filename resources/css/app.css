@@ -1,1 +1,21 @@
 @import 'tailwindcss';
+
+html.dark {
+    color-scheme: dark;
+    --color-gray-50: #1e293b;
+    --color-gray-100: #263449;
+    --color-gray-200: #334155;
+    --color-gray-300: #475569;
+    --color-gray-400: #64748b;
+    --color-gray-500: #94a3b8;
+    --color-gray-600: #a5b0c2;
+    --color-gray-700: #cbd5e1;
+    --color-gray-800: #e2e8f0;
+    --color-gray-900: #f1f5f9;
+}
+
+html.dark .bg-white { background-color: #0f172a; }
+html.dark .bg-cyan-50 { background-color: #083344; }
+html.dark .text-cyan-700 { color: #67e8f9; }
+html.dark .bg-slate-900.text-gray-300 { color: #cbd5e1; }
+html.dark img.object-contain { background-color: #ffffff; border-radius: 12px; }

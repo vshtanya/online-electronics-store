@@ -17,8 +17,7 @@
     <h1>Обратная связь</h1>
 
     @if (session('success'))
-        <div class="alert-success">{{ session('success') }}</div>
-    @endif
+<x-alert>{{ session('success') }}</x-alert>    @endif
 
     <form class="feedback-form" method="POST" action="/pages/feedback">
         @csrf
